@@ -20,5 +20,5 @@ coverage/
 .DS_Store
 
 # Local workspace
-/docs/
+/docs
 /AGENTS.md
