@@ -28,8 +28,8 @@ codex mcp add archery-dbquery \
   --env ARCHERY_HOST=https://archery.example.com \
   --env "ARCHERY_CSRFTOKEN=${ARCHERY_CSRFTOKEN:?Set ARCHERY_CSRFTOKEN first}" \
   --env "ARCHERY_SESSIONID=${ARCHERY_SESSIONID:?Set ARCHERY_SESSIONID first}" \
-  --env ARCHERY_INSTANCE_PROD_MYSQL=prod-mysql \
-  --env ARCHERY_INSTANCE_TEST_MYSQL=test-mysql \
+  --env ARCHERY_INSTANCE_PROD_MYSQL=prod-mysql.mysqldb \
+  --env ARCHERY_INSTANCE_TEST_MYSQL=test-mysql.mysqldb \
   -- npx -y --allow-git=root \
   --allow-scripts=github:ai-acexy/mcp-archery-dbquery \
   github:ai-acexy/mcp-archery-dbquery
@@ -55,8 +55,8 @@ args = [
 ARCHERY_HOST = "https://archery.example.com"
 ARCHERY_CSRFTOKEN = "YOUR_CSRFTOKEN"
 ARCHERY_SESSIONID = "YOUR_SESSIONID"
-ARCHERY_INSTANCE_PROD_MYSQL = "prod-mysql"
-ARCHERY_INSTANCE_TEST_MYSQL = "test-mysql"
+ARCHERY_INSTANCE_PROD_MYSQL = "prod-mysql.mysqldb"
+ARCHERY_INSTANCE_TEST_MYSQL = "test-mysql.mysqldb"
 ```
 
 ### Other MCP clients
@@ -79,10 +79,10 @@ Use this configuration with npm 12. Replace the placeholders with your deploymen
         "ARCHERY_CSRFTOKEN": "YOUR_CSRFTOKEN",
         "ARCHERY_SESSIONID": "YOUR_SESSIONID",
         "ARCHERY_VERSION": "legacy",
-        "ARCHERY_INSTANCE_PROD_MYSQL": "prod-mysql",
-        "ARCHERY_INSTANCE_TEST_MYSQL": "test-mysql",
-        "ARCHERY_INSTANCE_TEST_MYSQL_ORDER": "test-orders",
-        "ARCHERY_INSTANCE_TEST_REDIS": "test-redis"
+        "ARCHERY_INSTANCE_PROD_MYSQL": "prod-mysql.mysqldb",
+        "ARCHERY_INSTANCE_TEST_MYSQL": "test-mysql.mysqldb",
+        "ARCHERY_INSTANCE_TEST_MYSQL_ORDER": "test-orders.orders",
+        "ARCHERY_INSTANCE_TEST_REDIS": "test-redis.0"
       }
     }
   }
@@ -111,24 +111,25 @@ Run `npm ci` in the repository root with development dependencies and lifecycle 
 - Set `ARCHERY_HOST` to the site root, including any deployment prefix. Use HTTPS. Supply the raw `csrftoken` and `sessionid` cookie values from the same session. Refresh both and restart the server when the session expires.
 - `ARCHERY_VERSION` defaults to `legacy`, the only supported interface.
 - To use a trusted HTTP proxy for both HTTP and HTTPS destinations, add `"ARCHERY_HTTP_PROXY": "http://127.0.0.1:7890"` to the client environment. Omit it to keep Node's default networking behavior.
-- Define at least one `ARCHERY_INSTANCE_<ENV>_<TYPE>[_<ALIAS>]` mapping. Use ASCII letters or digits for environment and type. Aliases may also contain underscores between segments. Values are exact Archery instance names. Use separate server entries for different sites or sessions.
+- Define at least one `ARCHERY_INSTANCE_<ENV>_<TYPE>[_<ALIAS>]` mapping. Use ASCII letters or digits for environment and type. Aliases may also contain underscores between segments. Use `instance.database` as the value, e.g. `xxx.mysqldb` or `redis-test.0`. The last dot separates the two names. If an existing instance name contains dots, append its default database before upgrading, e.g. `db.cluster.orders` for instance `db.cluster`. Use separate server entries for different sites or sessions.
 
 ## Tools
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `list_instance` | None | Local mappings only. No network request. |
-| `describe_table` | `env`, `type`, optional `alias`, `database`, `table` | MySQL table DDL from SHOW CREATE TABLE. Use a simple, unqualified table name. |
-| `execute_sql` | `env`, `type`, optional `alias`, `database`, `sql`, optional `limit` | Columns and rows. The default limit is 100, with a maximum of 1000. |
+| `list_instance` | None | Local mappings with instance and optional `default_database`. No network request. |
+| `describe_table` | `env`, `type`, `table`, optional `alias` and `database` | MySQL table DDL from SHOW CREATE TABLE. Use a simple, unqualified table name. |
+| `execute_sql` | `env`, `type`, `sql`, optional `alias`, `database` and `limit` | Columns and rows. The default limit is 100, with a maximum of 1000. |
 
-Mapping keys are case-insensitive. Omitting the alias selects only the unaliased mapping. For example, this `execute_sql` call targets `test-orders`:
+Mapping keys are case-insensitive. Omitting the alias selects only the unaliased mapping. Both query tools use the mapped default database unless you pass a nonempty `database` for that call. Legacy mappings without a dot still require an explicit database. For MySQL metadata queries such as `SELECT COUNT(*) FROM information_schema.TABLES`, you can keep the configured default database.
+
+This `execute_sql` call uses database `orders` on instance `test-orders`:
 
 ```json
 {
   "env": "test",
   "type": "mysql",
   "alias": "order",
-  "database": "orders",
   "sql": "SELECT id FROM orders ORDER BY id DESC LIMIT 10"
 }
 ```
